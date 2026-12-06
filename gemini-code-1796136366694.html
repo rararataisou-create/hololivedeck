@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>hololive Talent Deck</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --card-bg: #161d2e;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, var(--bg-dark) 80%);
+      color: var(--text-main);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 14px 16px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+    }
+
+    .logo {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .fav-filter-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .fav-filter-btn.active {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: #f43f5e;
+      color: #fda4af;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 6px 16px 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      z-index: 20;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-sub);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .tab.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1100px;
+      touch-action: pan-y;
+      overflow: hidden;
+    }
+
+    /* CSSのtransitionを消してJSの物理演算（requestAnimationFrame）に完全委任！ */
+    .card {
+      position: absolute;
+      width: 270px;
+      height: 410px;
+      border-radius: 22px;
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      cursor: pointer;
+    }
+
+    .card-visual {
+      height: 235px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      pointer-events: none;
+    }
+
+    .card-fallback-mark {
+      font-size: 4.2rem;
+      text-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .gen-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .action-btns {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.2s;
+    }
+
+    .fav-btn.liked {
+      color: #f43f5e;
+      border-color: rgba(244, 63, 94, 0.5);
+    }
+
+    .youtube-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .card-body {
+      flex: 1;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #161d2e 0%, #111625 100%);
+    }
+
+    .name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .talent-name {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .fan-mark {
+      font-size: 1.1rem;
+    }
+
+    .catchphrase {
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      line-height: 1.45;
+      margin-top: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tap-hint {
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-align: right;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    footer {
+      padding: 10px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-main);
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .nav-btn:active {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .counter {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      min-width: 64px;
+      text-align: center;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #161d2e;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 20px 22px 32px;
+      transform: translateY(100%);
+      transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+
+    .modal-backdrop.open .modal-sheet {
+      transform: translateY(0);
+    }
+
+    .modal-bar {
+      width: 40px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      margin: 0 auto 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .modal-desc {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .spec-item {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+
+    .spec-label {
+      font-size: 0.7rem;
+      color: var(--text-sub);
+      margin-bottom: 2px;
+    }
+
+    .spec-val {
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">hololive DECK</div>
+    <button class="fav-filter-btn" id="favFilterBtn">♡ 推しのみ</button>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <main class="stage" id="stage"></main>
+
+  <footer>
+    <div class="nav-controls">
+      <button class="nav-btn" id="prevBtn">◀</button>
+      <div class="counter" id="counter">1 / 1</div>
+      <button class="nav-btn" id="nextBtn">▶</button>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-sheet">
+      <div class="modal-bar"></div>
+      <div class="modal-header">
+        <div>
+          <span id="modalGen" style="font-size:0.75rem; color:#38bdf8; font-weight:700;"></span>
+          <h2 class="modal-title" id="modalName"></h2>
+        </div>
+        <button class="close-btn" id="closeModalBtn">✕</button>
+      </div>
+      <p class="modal-desc" id="modalDesc"></p>
+      <div class="spec-grid">
+        <div class="spec-item">
+          <div class="spec-label">ファンマーク</div>
+          <div class="spec-val" id="modalMark"></div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-label">ファンネーム</div>
+          <div class="spec-val" id="modalFan"></div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-label">誕生日</div>
+          <div class="spec-val" id="modalBday"></div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-label">身長</div>
+          <div class="spec-val" id="modalHeight"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const talents = [
+      // 0期生
+      { id: "sora", gen: "0期生", name: "ときのそら", mark: "🐻💿", color: "#2563eb", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Tokino-Sora_list_thumb.png", ch: "https://www.youtube.com/@tokinosora", fan: "そらとも", bday: "5月15日", height: "160cm", desc: "ホロライブ最初のバーチャルアイドル。横浜アリーナでの単独ライブを夢見て活動中！" },
+      { id: "roboco", gen: "0期生", name: "ロボ子さん", mark: "🤖", color: "#be185d", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Robocosan_list_thumb.png", ch: "https://www.youtube.com/@Robocosan", fan: "ろぼさー", bday: "5月23日", height: "154cm", desc: "荒野にひとりぼっちで生まれた高性能ロボット。ゆるふわなトークとFPSのギャップが魅力。" },
+      { id: "miko", gen: "0期生", name: "さくらみこ", mark: "🌸", color: "#f43f5e", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Sakura-Miko_talent_list_thumb.png", ch: "https://www.youtube.com/@sakuramiko", fan: "35P", bday: "3月5日", height: "152cm", desc: "電脳桜神社のエリート巫女アイドル。ポンコツな一面と熱い配信スタイルで大人気。" },
+      { id: "suisei", gen: "0期生", name: "星街すいせい", mark: "☄️", color: "#0284c7", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Hoshimachi-Suisei_list_thumb.png", ch: "https://www.youtube.com/@hoshimachisuisei", fan: "星詠み", bday: "3月22日", height: "160cm", desc: "歌とアイドルをこよなく愛する永遠の18歳VTuber。圧倒的な歌唱力で武道館の夢も叶えた歌姫。" },
+      { id: "azki", gen: "0期生", name: "AZKi", mark: "⚒️", color: "#db2777", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/AZKi_list_thumb.png", ch: "https://www.youtube.com/@azki", fan: "開拓者", bday: "7月1日", height: "158cm", desc: "仮想世界から音楽を通じて世界を開拓する歌姫。GeoGuessrの圧倒的な強さでも有名。" },
+
+      // 1期生
+      { id: "fubuki", gen: "1期生", name: "白上フブキ", mark: "🌽", color: "#38bdf8", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Shirakami-Fubuki_list_thumb.png", ch: "https://www.youtube.com/@shirakamifubuki", fan: "すこん部", bday: "10月5日", height: "155cm", desc: "白髪ケモミミなオタク狐。1期生とゲーマーズを兼任し、企画力とトーク力でホロライブを支える。" },
+      { id: "matsuri", gen: "1期生", name: "夏色まつり", mark: "🏮", color: "#f59e0b", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Natsuiro-Matsuri_list_thumb.png", ch: "https://www.youtube.com/@natsuiromatsuri", fan: "まつりす", bday: "7月22日", height: "152cm", desc: "チア部の新入生。明るく元気なマシンガントークと、歌枠でのエモい歌声のギャップが魅力。" },
+      { id: "aki", gen: "1期生", name: "アキ・ローゼンタール", mark: "🍎", color: "#10b981", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Aki-Rosenthal_list_thumb.png", ch: "https://www.youtube.com/@AkiRosenthal", fan: "ロゼ隊", bday: "2月17日", height: "162cm", desc: "異世界からやってきたハーフエルフ。ベリーダンスや幻想的な楽曲パフォーマンスが得意。" },
+      { id: "haato", gen: "1期生", name: "赤井はあと", mark: "❣️", color: "#ef4444", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Akai-Haato_list_thumb.png", ch: "https://www.youtube.com/@Akaihaato", fan: "はあとん", bday: "8月10日", height: "154cm", desc: "生意気な後輩キャラからワールドワイドな「はあちゃま」へ進化した唯一無二のクリエイター。" },
+
+      // 2期生
+      { id: "ayame", gen: "2期生", name: "百鬼あやめ", mark: "😈", color: "#dc2626", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Nakiri-Ayame_list_thumb.png", ch: "https://www.youtube.com/@nakiriayame", fan: "百鬼組", bday: "12月13日", height: "152cm", desc: "魔界学校所属の和装鬼神。可愛らしい笑い声（かわ余）でリスナーを癒やす。" },
+      { id: "choco", gen: "2期生", name: "癒月ちょこ", mark: "💋", color: "#ec4899", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Yuzuki-Choco_list_thumb.png", ch: "https://www.youtube.com/@yuzukichoco", fan: "ちょこめいと", bday: "2月14日", height: "165cm", desc: "魔界学校の保健医。料理の腕前はプロ級で、ASMRやコラボ企画でも大活躍。" },
+      { id: "subaru", gen: "2期生", name: "大空スバル", mark: "🚑", color: "#eab308", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Oozora-Subaru_list_thumb.png", ch: "https://www.youtube.com/@oozorasubaru", fan: "スバ友", bday: "7月2日", height: "154cm", desc: "総合格闘技部とe-sports部のマネージャー。太陽のような明るさとツッコミで現場を盛り上げる。" },
+
+      // ゲーマーズ
+      { id: "mio", gen: "ゲーマーズ", name: "大神ミオ", mark: "🌲", color: "#16a34a", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Ookami-Mio_thumb.png", ch: "https://www.youtube.com/@ookamimio", fan: "ミオファ", bday: "8月20日", height: "160cm", desc: "どこからともなく現れた黒髪のケモミミ少女。タロット占いや包容力のあるトークでみんなのお母さん的存在。" },
+      { id: "okayu", gen: "ゲーマーズ", name: "猫又おかゆ", mark: "🍙", color: "#a855f7", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Nekomata-Okayu_list_thumb.png", ch: "https://www.youtube.com/@nekomataokayu", fan: "おにぎりゃー", bday: "2月22日", height: "152cm", desc: "おにぎり屋さんのおばあちゃんに飼われている猫。低音ボイスとマイペースな実況が心地よい。" },
+      { id: "korone", gen: "ゲーマーズ", name: "戌神ころね", mark: "🥐", color: "#d97706", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Inugami-Korone_talent_list_thumb.png", ch: "https://www.youtube.com/@inugamikorone", fan: "ころねすきー", bday: "10月1日", height: "156cm", desc: "都会にあるパン屋さんにいる犬。レトロゲーム愛と驚異の耐久配信スタミナを持つ。" },
+
+      // 3期生
+      { id: "pekora", gen: "3期生", name: "兎田ぺこら", mark: "👯", color: "#3b82f6", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Usada-Pekora_list_thumb.png", ch: "https://www.youtube.com/@usadapekora", fan: "野うさぎ同盟", bday: "1月12日", height: "153cm", desc: "寂しがり屋なうさ耳の女の子。語尾に「ぺこ」をつけ、独特の笑い声とエンタメ力で世界的人気を誇る。" },
+      { id: "flare", gen: "3期生", name: "不知火フレア", mark: "🔥", color: "#ea580c", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Shiranui-Flare_list_thumb.png", ch: "https://www.youtube.com/@shiranuiflare", fan: "エルフレンド", bday: "4月2日", height: "158cm", desc: "普段は適当に見えるけどいざという時は頼れるハーフエルフ。クールな歌声と優しい気配りが魅力。" },
+      { id: "noel", gen: "3期生", name: "白銀ノエル", mark: "⚔️", color: "#94a3b8", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Shirogane-Noel_list_thumb.png", ch: "https://www.youtube.com/@shiroganenoel", fan: "白銀聖騎士団", bday: "11月24日", height: "158cm", desc: "おっとりしているが何でも筋力でどうにかする物騒な一面を持つゆるふわ脳筋女騎士。" },
+      { id: "marine", gen: "3期生", name: "宝鐘マリン", mark: "🏴‍☠️", color: "#b91c1c", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Houshou-Marine_list_thumb.png", ch: "https://www.youtube.com/@houshoumarine", fan: "宝鐘の一味", bday: "7月30日", height: "150cm", desc: "宝石、宝、お金が大好きで海賊になってお宝を探すのが夢。圧倒的トーク力とイラスト・歌の才能を持つ船長。" },
+
+      // 4期生
+      { id: "kanata", gen: "4期生", name: "天音かなた", mark: "💫", color: "#60a5fa", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Amane-Kanata_talent_list_thumb.png", ch: "https://www.youtube.com/@amanekanata", fan: "へい民", bday: "4月22日", height: "149cm", desc: "天界学園に通う天使。握力50kg超えのパワーと、広い音域を操る熱い歌唱力が武器。" },
+      { id: "watame", gen: "4期生", name: "角巻わため", mark: "🐏", color: "#facc15", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Tsunomaki-Watame_talent_list_thumb.png", ch: "https://www.youtube.com/@tsunomakiwatame", fan: "わためいと", bday: "6月6日", height: "151cm", desc: "吟遊詩人をしながらのんびり旅をしている羊。武道館ライブを目標に音楽活動を精力的に行う。" },
+      { id: "towa", gen: "4期生", name: "常闇トワ", mark: "👾", color: "#7c3aed", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Tokoyami-Towa_list_thumb.png", ch: "https://www.youtube.com/@tokoyamitowa", fan: "常闇眷属", bday: "8月8日", height: "150cm", desc: "一人前の悪魔になるため社会勉強中の小悪魔。ハスキーで力強い歌声とFPSの腕前が人気。" },
+      { id: "luna", gen: "4期生", name: "姫森ルーナ", mark: "🍬", color: "#f472b6", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Himemori-Luna_list_thumb.png", ch: "https://www.youtube.com/@himemoriluna", fan: "ルーナイト", bday: "10月10日", height: "140cm", desc: "お菓子の国のお姫様。「なのら〜」口調とエレクトーン演奏、意外な男気あふれるゲームプレイが魅力。" },
+
+      // 5期生
+      { id: "lamy", gen: "5期生", name: "雪花ラミィ", mark: "☃️", color: "#38bdf8", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Yukihana-Lamy_list_thumb.png", ch: "https://www.youtube.com/@yukihanalamy", fan: "雪民", bday: "11月15日", height: "158cm", desc: "人里離れた白銀の大地に住む雪の一族の令嬢。お酒が大好きで丁寧な雑談配信が人気。" },
+      { id: "nene", gen: "5期生", name: "桃鈴ねね", mark: "🍑🥟", color: "#fb923c", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/06/Momosuzu-Nene_talent_list_thumb.png", ch: "https://www.youtube.com/@momosuzunene", fan: "ねっ子", bday: "3月2日", height: "159cm", desc: "アイドルに憧れて異世界からやってきた女の子。元気いっぱいの笑顔とカブトムシ愛にあふれる。" },
+      { id: "botan", gen: "5期生", name: "獅白ぼたん", mark: "♌", color: "#64748b", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/Shishiro-Botan_list_thumb.png", ch: "https://www.youtube.com/@shishirobotan", fan: "SSRB", bday: "9月8日", height: "166cm", desc: "見た目とは裏腹にぐうたらな性格のホワイトライオン。FPSの圧倒的エイム力と落ち着きが魅力。" },
+      { id: "polka", gen: "5期生", name: "尾丸ポルカ", mark: "🎪", color: "#e11d48", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/Omaru-Polka_list_thumb.png", ch: "https://www.youtube.com/@omarupolka", fan: "座員", bday: "1月30日", height: "153cm", desc: "ホロライブの座長となるべく現れたサーカス団の団員。ハイテンションな芸人魂と繊細な表現力を持つ。" },
+
+      // 6期生 (holoX)
+      { id: "laplus", gen: "holoX", name: "ラプラス・ダークネス", mark: "🛸💜", color: "#6d28d9", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/La-Darknesss_list_thumb.png", ch: "https://www.youtube.com/@laplusdarknesss", fan: "ぷらすめいと", bday: "5月25日", height: "139cm", desc: "秘密結社holoXを設立した総帥。本来の力は封印されており、カラスを頭に乗せている。" },
+      { id: "lui", gen: "holoX", name: "鷹嶺ルイ", mark: "🥀", color: "#9f1239", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/Takane-Lui_list_thumb.png", ch: "https://www.youtube.com/@takanelui", fan: "ルイ友", bday: "6月11日", height: "161cm", desc: "秘密結社holoXの女幹部。総帥に代わって対外折衝や仕切りをこなす頼れるお姉さん。" },
+      { id: "koyori", gen: "holoX", name: "博衣こより", mark: "🧪", color: "#ec4899", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/Hakui-Koyori_list_thumb.png", ch: "https://www.youtube.com/@hakuikoyori", fan: "助手くん", bday: "3月15日", height: "153cm", desc: "秘密結社holoXの研究者。驚異的な配信頻度と知識欲で毎日ホロライブを盛り上げる頭脳派コヨーテ。" },
+      { id: "iroha", gen: "holoX", name: "風真いろは", mark: "🍃", color: "#14b8a6", img: "https://hololive.hololivepro.com/wp-content/uploads/2020/07/Kazama-Iroha_talent_list_thumb.png", ch: "https://www.youtube.com/@kazamairoha", fan: "かざま隊", bday: "6月18日", height: "156cm", desc: "秘密結社holoXの用心棒。山奥のセカイから相棒のチャキ丸と共に武者修行にやってきた侍。" },
+
+      // DEV_IS (ReGLOSS)
+      { id: "ao", gen: "ReGLOSS", name: "火威青", mark: "🖋️", color: "#1d4ed8", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Hiodoshi-Ao_list_thumb.png", ch: "https://www.youtube.com/@hiodoshiao", fan: "読者", bday: "2月27日", height: "171cm", desc: "クールな見た目で実はかなりのオタク気質な漫画家。画力とイケメンムーブ（とポンコツさ）が魅力。" },
+      { id: "kanade", gen: "ReGLOSS", name: "音乃瀬奏", mark: "🎹✨", color: "#eab308", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Otonose-Kanade_list_thumb.png", ch: "https://www.youtube.com/@otonosekanade", fan: "おまえら", bday: "4月20日", height: "153cm", desc: "音楽の才能あふれるお調子者。透明感抜群の美しい歌声と天真爛漫なキャラクターで愛される。" },
+      { id: "ririka", gen: "ReGLOSS", name: "一条莉々華", mark: "🌃", color: "#f43f5e", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Ichijou-Ririka_list_thumb.png", ch: "https://www.youtube.com/@ichijouririka", fan: "秘書見習い", bday: "5月12日", height: "162cm", desc: "敏腕社長としてReGLOSSを支えるポジティブギャル。英語も堪能で行動力抜群。" },
+      { id: "raden", gen: "ReGLOSS", name: "儒烏風亭らでん", mark: "🐚", color: "#059669", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Juufuutei-Raden_list_thumb.png", ch: "https://www.youtube.com/@juufuuteiraden", fan: "でん同士", bday: "2月4日", height: "159cm", desc: "伝統と革新に身を包む落語家。美術館や伝統芸能への深い愛と軽妙な語り口が大人気。" },
+      { id: "hajime", gen: "ReGLOSS", name: "轟はじめ", mark: "🐧⚡", color: "#8b5cf6", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Todoroki-Hajime_list_thumb.png", ch: "https://www.youtube.com/@todorokihajime", fan: "真っす組", bday: "6月7日", height: "155cm", desc: "宇宙一の番長を目指すダンスマスター。キレキレのダンスと独特の滑舌のギャップが可愛い。" },
+
+      // DEV_IS (FLOW GLOW)
+      { id: "riona", gen: "FLOW GLOW", name: "響咲リオナ", mark: "👑", color: "#e11d48", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Isaki-Riona_list_thumb.png", ch: "https://www.youtube.com/@IsakiRiona", fan: "響咲連合", bday: "5月29日", height: "160cm", desc: "FLOW GLOWのリーダー。ストイックな努力家で力強い歌声とパフォーマンスでグループを牽引。" },
+      { id: "niko", gen: "FLOW GLOW", name: "虎金妃笑虎", mark: "🐅", color: "#f97316", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Koganei-Niko_list_thumb.png", ch: "https://www.youtube.com/@KoganeiNiko", fan: "ニコ担", bday: "7月25日", height: "172cm", desc: "笑顔と元気を届けるお笑い好きのムードメーカー。高身長でスタイル抜群。" },
+      { id: "su", gen: "FLOW GLOW", name: "水宮枢", mark: "💧", color: "#0ea5e9", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Mizumiya-Su_list_thumb.png", ch: "https://www.youtube.com/@MizumiyaSu", fan: "すうりす", bday: "6月16日", height: "145cm", desc: "小さな体から溢れる大きなエネルギーと可愛らしさでファンを魅了する宣伝担当。" },
+      { id: "chihaya", gen: "FLOW GLOW", name: "輪堂千速", mark: "🎧", color: "#10b981", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Rindo-Chihaya_list_thumb.png", ch: "https://www.youtube.com/@RindoChihaya", fan: "ちはニック", bday: "7月8日", height: "168cm", desc: "車やバイク、音楽を愛するクールなDJ担当。落ち着いた低音ボイスが魅力。" },
+      { id: "vivi", gen: "FLOW GLOW", name: "綺々羅々ヴィヴィ", mark: "💄", color: "#ec4899", img: "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Kikirara-Vivi_list_thumb.png", ch: "https://www.youtube.com/@KikiraraVivi", fan: "Vivid", bday: "8月27日", height: "161cm", desc: "メイクとファッションが大好きな関西弁のビューティー担当。" }
+    ];
+
+    // 状態管理
+    let currentGen = "すべて";
+    let onlyFav = false;
+    let favorites = JSON.parse(localStorage.getItem("holo_favs") || "[]");
+    let cardElements = [];
+
+    // 物理演算パラメータ（Apple Wallet風の慣性＋バネ）
+    let currentPos = 0;      // 現在の小数点位置（例: 2.34枚目の位置）
+    let targetPos = 0;       // 吸い寄せられる目標位置
+    let velocity = 0;        // 現在の滑り速度
+    let isDragging = false;  // 指で触れているか
+    let hasMoved = false;    // タップかドラッグかの判定用
+    let lastClientX = 0;
+    let lastMoveTime = 0;
+    let lastDisplayedIndex = -1;
+
+    const stage = document.getElementById("stage");
+    const tabsEl = document.getElementById("tabs");
+    const counterEl = document.getElementById("counter");
+    const favFilterBtn = document.getElementById("favFilterBtn");
+
+    const gens = ["すべて", ...new Set(talents.map(t => t.gen))];
+
+    function renderTabs() {
+      tabsEl.innerHTML = gens.map(g => `
+        <button class="tab ${g === currentGen ? "active" : ""}" data-gen="${g}">${g}</button>
+      `).join("");
+
+      tabsEl.querySelectorAll(".tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentGen = btn.dataset.gen;
+          currentPos = 0;
+          targetPos = 0;
+          velocity = 0;
+          renderTabs();
+          buildDeck();
+        });
+      });
+    }
+
+    function getFilteredTalents() {
+      return talents.filter(t => {
+        const matchGen = currentGen === "すべて" || t.gen === currentGen;
+        const matchFav = !onlyFav || favorites.includes(t.id);
+        return matchGen && matchFav;
+      });
+    }
+
+    function toggleFavorite(id, btnEl, e) {
+      e.stopPropagation();
+      if (favorites.includes(id)) {
+        favorites = favorites.filter(f => f !== id);
+        btnEl.classList.remove("liked");
+        btnEl.textContent = "♡";
+      } else {
+        favorites.push(id);
+        btnEl.classList.add("liked");
+        btnEl.textContent = "♥";
+      }
+      localStorage.setItem("holo_favs", JSON.stringify(favorites));
+
+      if (onlyFav) {
+        buildDeck();
+      }
+    }
+
+    function buildDeck() {
+      const list = getFilteredTalents();
+      stage.innerHTML = "";
+      cardElements = [];
+      lastDisplayedIndex = -1;
+
+      if (list.length === 0) {
+        stage.innerHTML = `<div style="color:#94a3b8; font-size:0.9rem;">該当するタレントがいません</div>`;
+        counterEl.textContent = "0 / 0";
+        return;
+      }
+
+      if (targetPos >= list.length) targetPos = list.length - 1;
+      if (targetPos < 0) targetPos = 0;
+      currentPos = targetPos;
+      velocity = 0;
+
+      list.forEach((t, idx) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const isLiked = favorites.includes(t.id);
+        const visualContent = t.img
+          ? `<img src="${t.img}" alt="${t.name}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+             <div class="card-fallback-mark" style="display:none;">${t.mark}</div>`
+          : `<div class="card-fallback-mark">${t.mark}</div>`;
+
+        card.innerHTML = `
+          <div class="card-visual" style="background: linear-gradient(135deg, ${t.color}dd, #0f172a);">
+            ${visualContent}
+            <span class="gen-badge">${t.gen}</span>
+            <div class="action-btns">
+              <button class="icon-btn fav-btn ${isLiked ? "liked" : ""}">${isLiked ? "♥" : "♡"}</button>
+              <a href="${t.ch}" target="_blank" rel="noopener noreferrer" class="icon-btn youtube-btn" title="YouTubeチャンネルへ" onclick="event.stopPropagation();">▶</a>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="name-row">
+                <div class="talent-name">${t.name}</div>
+                <div class="fan-mark">${t.mark}</div>
+              </div>
+              <p class="catchphrase">${t.desc}</p>
+            </div>
+            <div class="tap-hint">タップで詳細を見る ↗</div>
+          </div>
+        `;
+
+        const favBtn = card.querySelector(".fav-btn");
+        favBtn.addEventListener("click", (e) => toggleFavorite(t.id, favBtn, e));
+
+        card.addEventListener("click", () => {
+          if (hasMoved) return; // スワイプ中の誤タップ防止
+          const nearest = Math.round(currentPos);
+          if (idx === nearest && Math.abs(currentPos - idx) < 0.15) {
+            openModal(t);
+          } else {
+            // 横のカードをタップしたらスラーッと中央へ移動
+            targetPos = idx;
+          }
+        });
+
+        stage.appendChild(card);
+        cardElements.push(card);
+      });
+    }
+
+    // 毎フレーム（60fps〜120fps）実行される物理演算ループ
+    function physicsLoop() {
+      const total = cardElements.length;
+      if (total > 0) {
+        if (!isDragging) {
+          // 1. 慣性で滑るフェーズ（速度がまだあるとき）
+          if (Math.abs(velocity) > 0.015) {
+            currentPos += velocity;
+            velocity *= 0.91; // 摩擦係数（大きいほどスーッと長く滑る！）
+
+            // 端を通り過ぎたら強いブレーキ＆押し戻し
+            if (currentPos < 0) {
+              velocity *= 0.65;
+              currentPos += (0 - currentPos) * 0.25;
+            } else if (currentPos > total - 1) {
+              velocity *= 0.65;
+              currentPos += (total - 1 - currentPos) * 0.25;
+            }
+
+            // 滑っている最中は一番近いカードを常にターゲット更新
+            targetPos = Math.max(0, Math.min(total - 1, Math.round(currentPos)));
+          } else {
+            // 2. 目標カードへバネ（スプリング）でふわっと吸い付くフェーズ
+            velocity = 0;
+            const diff = targetPos - currentPos;
+            if (Math.abs(diff) > 0.0005) {
+              currentPos += diff * 0.14; // バネの柔らかさ（小さいほど余韻が長い）
+            } else {
+              currentPos = targetPos;
+            }
+          }
+        }
+
+        // カウンター表示の更新（数字が変わった時だけDOM書き換え）
+        const activeIdx = Math.max(0, Math.min(total - 1, Math.round(currentPos)));
+        if (activeIdx !== lastDisplayedIndex) {
+          counterEl.textContent = `${activeIdx + 1} / ${total}`;
+          lastDisplayedIndex = activeIdx;
+        }
+
+        // 全カードの位置・角度・スケールを更新
+        for (let i = 0; i < total; i++) {
+          const card = cardElements[i];
+          const diff = i - currentPos;
+          const absDiff = Math.abs(diff);
+
+          if (absDiff > 4.3) {
+            if (card.style.visibility !== "hidden") {
+              card.style.visibility = "hidden";
+            }
+            continue;
+          }
+
+          if (card.style.visibility === "hidden") {
+            card.style.visibility = "visible";
+          }
+
+          const translateX = diff * 72;
+          const scale = Math.max(0.72, 1 - absDiff * 0.105);
+          const rotateY = Math.max(-28, Math.min(28, -diff * 11));
+          const zIndex = 30 - Math.round(absDiff);
+          const opacity = absDiff > 3.3 ? 0 : Math.max(0.35, 1 - absDiff * 0.21);
+
+          card.style.transform = `translate3d(${translateX}px, 0, 0) scale(${scale}) rotateY(${rotateY}deg)`;
+          card.style.zIndex = zIndex;
+          card.style.opacity = opacity;
+        }
+      }
+
+      requestAnimationFrame(physicsLoop);
+    }
+
+    // タッチ・マウス操作（初速を計測して慣性につなげる）
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".icon-btn") || cardElements.length === 0) return;
+      isDragging = true;
+      hasMoved = false;
+      velocity = 0;
+      lastClientX = e.clientX;
+      lastMoveTime = performance.now();
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const now = performance.now();
+      const dx = e.clientX - lastClientX;
+      const dt = Math.max(1, now - lastMoveTime);
+
+      if (Math.abs(dx) > 2) hasMoved = true;
+
+      // 移動量をカード枚数単位に変換
+      let deltaCards = -dx / 180;
+
+      // 端っこでのゴムのような引っ張り抵抗（ラバーバンド効果）
+      const maxIdx = cardElements.length - 1;
+      if ((currentPos < 0 && deltaCards < 0) || (currentPos > maxIdx && deltaCards > 0)) {
+        deltaCards *= 0.32;
+      }
+
+      currentPos += deltaCards;
+
+      // 1フレーム（約16.6ms）あたりの速度を滑らかに記録
+      const instantVelocity = (deltaCards / dt) * 16.6;
+      velocity = velocity * 0.4 + instantVelocity * 0.6;
+
+      lastClientX = e.clientX;
+      lastMoveTime = now;
+    }, { passive: true });
+
+    window.addEventListener("pointerup", () => {
+      if (!isDragging) return;
+      isDragging = false;
+
+      // 指を止めてから少し経って離した場合は慣性をリセット
+      if (performance.now() - lastMoveTime > 70) {
+        velocity = 0;
+      }
+
+      const maxIdx = cardElements.length - 1;
+      // 慣性で進む先を予測してターゲットを決定
+      const projectedPos = currentPos + velocity * 6;
+      targetPos = Math.max(0, Math.min(maxIdx, Math.round(projectedPos)));
+
+      setTimeout(() => { hasMoved = false; }, 50);
+    });
+
+    // ボタン＆キーボード操作（ボタンを押したときも物理バネでスラーッと移動！）
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (targetPos > 0) {
+        velocity = 0;
+        targetPos = Math.round(targetPos) - 1;
+      }
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (targetPos < cardElements.length - 1) {
+        velocity = 0;
+        targetPos = Math.round(targetPos) + 1;
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" && targetPos > 0) {
+        velocity = 0;
+        targetPos = Math.round(targetPos) - 1;
+      } else if (e.key === "ArrowRight" && targetPos < cardElements.length - 1) {
+        velocity = 0;
+        targetPos = Math.round(targetPos) + 1;
+      }
+    });
+
+    favFilterBtn.addEventListener("click", () => {
+      onlyFav = !onlyFav;
+      favFilterBtn.classList.toggle("active", onlyFav);
+      currentPos = 0;
+      targetPos = 0;
+      velocity = 0;
+      buildDeck();
+    });
+
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    function openModal(t) {
+      document.getElementById("modalGen").textContent = t.gen;
+      document.getElementById("modalName").textContent = t.name;
+      document.getElementById("modalDesc").textContent = t.desc;
+      document.getElementById("modalMark").textContent = t.mark;
+      document.getElementById("modalFan").textContent = t.fan;
+      document.getElementById("modalBday").textContent = t.bday;
+      document.getElementById("modalHeight").textContent = t.height;
+      modalBackdrop.classList.add("open");
+    }
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      modalBackdrop.classList.remove("open");
+    });
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+    });
+
+    renderTabs();
+    buildDeck();
+    requestAnimationFrame(physicsLoop); // 物理エンジン起動！
+  </script>
+</body>
+</html>
